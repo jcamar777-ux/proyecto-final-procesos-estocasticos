@@ -1,0 +1,65 @@
+
+==============================================================================
+PARTE 1: el tráfico como proceso de difusión
+==============================================================================
+theta = 0.01667 1/s (1/theta = 60 s) ; sigma = 0.04
+Varianza estacionaria teórica sigma^2/(2 theta) = 0.048000 (desviación 0.2191)
+Euler-Maruyama: dt = 0.1 s, 6000 pasos, N = 1000 trayectorias, semilla = 2026
+
+Varianza muestral de X(t) entre N = 1000 trayectorias vs sigma^2/(2 theta):
+   t [s]   Var muestral   Var teórica  Error rel.  sqrt(2/N)  |err|/tol
+     300       0.046450      0.048000      -3.23%      4.47%       0.72
+     600       0.047945      0.048000      -0.11%      4.47%       0.03
+  (un |err|/tol de hasta ~2 es compatible con la variabilidad de una varianza muestral)
+
+==============================================================================
+PARTE 2a: validación de Monte Carlo con respuesta conocida
+==============================================================================
+Simulando 100,000 valores de X(600) (Euler-Maruyama, unos 10-15 s)...
+Varianza muestral de los 100,000 valores: 0.047725 (teórica 0.048000)
+
+Validación: P(X(600) > 0.2) con X ~ N(0, sigma^2/(2 theta)); valor exacto p = 0.180655
+       N     p_hat         IC Wilson 95 %  Semiamplitud  |p_hat - p|  p en IC
+      10   0.10000     [0.01788, 0.40416]       0.19314      0.08066       sí
+     100   0.19000     [0.12515, 0.27779]       0.07632      0.00934       sí
+    1000   0.19700     [0.17353, 0.22279]       0.02463      0.01634       sí
+   10000   0.18210     [0.17466, 0.18979]       0.00756      0.00144       sí
+  100000   0.18008     [0.17771, 0.18247]       0.00238      0.00058       sí
+Pendiente log-log: error absoluto = -0.510 ; semiamplitud = -0.482 ; teórica = -0.500
+
+==============================================================================
+PARTE 2b: saturación del servidor y número de réplicas
+==============================================================================
+Cada réplica atiende hasta 8 peticiones/s sin saturarse; saturación si lambda(t) > 8c. N = 1000 trayectorias (las mismas para todo c).
+
+ c  umbral |  P(saturación)  [IC Wilson 95 %]   |   Tiempo saturado [s]  [IC 95 %]   |  Peticiones sobre umbral  [IC 95 %] 
+ 2      16 |       1.000  [0.996, 1.000]        |       202.4  [199.8, 205.0]        |       1362.7  [1322.4, 1403.1]      
+ 3      24 |       0.953  [0.938, 0.964]        |         68.4  [65.5, 71.3]         |        314.5  [292.3, 336.7]        
+ 4      32 |       0.489  [0.458, 0.520]        |         12.1  [10.8, 13.5]         |          44.0  [36.9, 51.1]         
+ 5      40 |       0.116  [0.098, 0.137]        |          1.3  [1.0, 1.7]           |           3.7  [2.3, 5.1]           
+ 6      48 |       0.013  [0.008, 0.022]        |          0.1  [0.0, 0.1]           |           0.1  [0.0, 0.2]           
+ 7      56 |       0.000  [0.000, 0.004]        |          0.0  [0.0, 0.0]           |           0.0  [0.0, 0.0]           
+
+Regla: menor c con extremo superior de Wilson < 5%.
+  >>> c recomendado (Monte Carlo) = 6: P(saturación) = 0.013, extremo superior de Wilson = 0.022
+
+Comparación con el análisis determinista (ignora el ruido):
+  Pico de m(t) = 25.0 peticiones/s -> c = ceil(25.0/8) = 4  (uso en el pico: 62.5%)
+  Con c = 4, Monte Carlo estima P(saturación) = 0.489 [0.458, 0.520]
+  Máximo de lambda(t) por trayectoria: media = 32.6, cuantil 95 % = 44.0 peticiones/s (el determinista solo ve 25.0); 8c debe superar ese cuantil.
+
+==============================================================================
+COMPLEMENTO: efecto de duplicar theta y sigma
+==============================================================================
+Escenario     theta  sigma   DE(X)  1/theta [s]               P(sat), c=4               P(sat), c=6
+Base        0.01667  0.040   0.219         60.0      0.489 [0.458, 0.520]      0.013 [0.008, 0.022]
+theta x 2   0.03333  0.040   0.155         30.0      0.387 [0.357, 0.418]      0.000 [0.000, 0.004]
+sigma x 2   0.01667  0.080   0.438         60.0      0.867 [0.845, 0.887]      0.404 [0.374, 0.435]
+
+==============================================================================
+ARCHIVOS GENERADOS
+==============================================================================
+  outputs/fig1_trayectorias.png / .pdf
+  outputs/fig2_validacion_montecarlo.png / .pdf
+  outputs/fig3_probabilidad_saturacion.png / .pdf  (apoyo para el video, no va en el reporte)
+  outputs/tabla_metricas.csv  y  outputs/tabla_metricas.tex (fragmento LaTeX para el reporte)
